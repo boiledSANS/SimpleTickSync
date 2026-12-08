@@ -1,6 +1,7 @@
 package loggamja.sync.server;
 
 import loggamja.sync.TickSyncConfig;
+import loggamja.sync.TickSyncProtocol;
 import loggamja.sync.engine.TickSyncEngine;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
 import net.minecraft.network.protocol.game.ClientboundTickingStatePacket;
@@ -17,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 // 클라이언트 하나의 틱 싱크를 서버에서 컨트롤
 public class TickSyncSession {
     private static final Logger LOGGER = LoggerFactory.getLogger("ticksync");
-    private static final int PING_ID = 0x54535943; // T S Y C
+    private static final int PING_ID = TickSyncProtocol.PING_ID;
 
     private static final int PSEUDO_TICK_PROCESS_TIME = 2;
 
@@ -40,6 +41,9 @@ public class TickSyncSession {
     private final ServerGamePacketListenerImpl connection;
     private final TickSyncEngine engine = new TickSyncEngine(true);
 
+    // 클라 모드가 있으면 클라가 직접 보정하므로, 서버는 기준 Ping만 보냄
+    private volatile boolean isClientModPresent;
+
     // 아래 값들은 이 접속의 네트워크 스레드에서만 사용
     private long ignoreUntilShiftFinish = System.nanoTime();
     private long lastDebugTime;
@@ -54,12 +58,16 @@ public class TickSyncSession {
         this.connection = connection;
     }
 
+    public void onClientModHello() {
+        isClientModPresent = true;
+    }
+
     public void sendPing() {
         connection.send(new ClientboundPingPacket(PING_ID));
 
         final long currentTime = System.currentTimeMillis();
 
-        if (TickSyncConfig.INSTANCE.isTickSyncOn && isTickRateSyncable() && currentTime - lastFpsProbeTime > FPS_PROBE_INTERVAL) {
+        if (!isClientModPresent && TickSyncConfig.INSTANCE.isTickSyncOn && isTickRateSyncable() && currentTime - lastFpsProbeTime > FPS_PROBE_INTERVAL) {
             lastFpsProbeTime = currentTime;
             sendFpsProbePings();
         }
@@ -107,7 +115,7 @@ public class TickSyncSession {
         engine.autoMarginEngine.updateMargin();
     }
     public void onClientTickEndPacket() {
-        if (lastPongTime == 0) return;
+        if (isClientModPresent || lastPongTime == 0) return;
 
         engine.updateState(frameDuration, getServerTickRate(), isTickRateSyncable());
 

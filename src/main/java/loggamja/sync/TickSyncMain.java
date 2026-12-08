@@ -4,6 +4,7 @@ import loggamja.sync.engine.TickSyncEngine;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.TickRateManager;
@@ -15,6 +16,9 @@ public class TickSyncMain implements ClientModInitializer {
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     final TickSyncEngine engine = new TickSyncEngine();
+
+    // 서버사이드가 있으면 엔티티 패킷 대신 매 틱 오는 Ping으로 측정
+    volatile boolean isServerSideExist;
 
     boolean isTickRateChangedLastTick;
     boolean isPacketReceivedThisTick;
@@ -57,12 +61,28 @@ public class TickSyncMain implements ClientModInitializer {
             isTickRateChangedLastTick = false;
             lastServerPacketTime = System.currentTimeMillis();
             pendingMissedTickTime = 0;
+            isServerSideExist = false;
             engine.reset();
+
+            // 서버사이드로 hello 전송
+            if (ClientPlayNetworking.canSend(TickSyncProtocol.Hello.TYPE)) {
+                ClientPlayNetworking.send(TickSyncProtocol.Hello.INSTANCE);
+            }
         });
 
         TickSyncConfig.INSTANCE.load();
     }
+
+    public void onPing(int id) {
+        if (id != TickSyncProtocol.PING_ID) return;
+
+        isServerSideExist = true;
+        onReferencePacket();
+    }
     public void onEntityPacket() {
+        if (!isServerSideExist) onReferencePacket();
+    }
+    void onReferencePacket() {
         final long now = System.currentTimeMillis();
 
         if (Minecraft.getInstance().isSameThread()) {
