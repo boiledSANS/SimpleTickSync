@@ -16,13 +16,15 @@ public class TickSyncConfig {
             .setPrettyPrinting()
             .registerTypeAdapter(TickSyncConfig.class, (InstanceCreator<TickSyncConfig>) type -> new TickSyncConfig())
             .create();
-    private static final File CONFIG_FILE = new File(FabricLoader.getInstance().getConfigDir().toFile(), "ticksync-config.json");
+    private static final File CONFIG_FILE = new File(FabricLoader.getInstance().getConfigDir().toFile(), "simpleticksync-config.json");
 
     public boolean isTickSyncOn = true;
-    public boolean useAutoMargin = true;
     public boolean useDebugScreen = false;
 
-    public boolean useFastSync = false;
+    // 고정 모드에서 쓰는 여유 시간(ms), 설정 화면 슬라이더로 1~50 조절
+    public int marginMs = 10;
+    // 싱크 보정 최소 간격(ms), 100~1000
+    public int syncIntervalMs = 1000;
 
     // 싱글톤 (load()가 역직렬화된 인스턴스로 통째로 교체하므로 final이 아님)
     public static TickSyncConfig INSTANCE = new TickSyncConfig();

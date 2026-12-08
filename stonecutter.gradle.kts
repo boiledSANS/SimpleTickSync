@@ -23,7 +23,7 @@ val universalJar = tasks.register<Jar>("universalJar") {
 	}
 
 	val innerJars = nodes.joinToString(",\n\t\t") { node ->
-		"""{ "file": "META-INF/jars/ticksync-impl-$modVersion+mc$node.jar" }"""
+		"""{ "file": "META-INF/jars/simpleticksync-impl-$modVersion+mc$node.jar" }"""
 	}
 	// JSON 문자열 안에 넣으므로 이스케이프한 뒤 바깥 따옴표를 뗌
 	val info = listOf("name", "description", "author", "homepage", "sources", "license")

@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.TickRateManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,7 +14,7 @@ import java.util.Collections;
 import java.util.List;
 
 public class TickSyncMain implements ClientModInitializer {
-    public static final String MOD_ID = "ticksync";
+    public static final String MOD_ID = "simpleticksync";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     boolean isTickRateChangedLastTick;
@@ -28,7 +27,6 @@ public class TickSyncMain implements ClientModInitializer {
     public int avgPacketDelay;
 
     int receiveHistory;
-    float smoothMargin = INITIAL_MARGIN;
 
     long lastSyncTime = System.currentTimeMillis();
     long lastServerPacketTime = System.currentTimeMillis();
@@ -50,7 +48,6 @@ public class TickSyncMain implements ClientModInitializer {
 
     public static final int SAMPLING_RANGE = 55;
 
-    static final float INITIAL_MARGIN = 12;
 
     List<Integer> packetDelayBuffer = new ArrayList<>();
     List<Long> packetDelayTimestampBuffer = new ArrayList<>();
@@ -88,7 +85,6 @@ public class TickSyncMain implements ClientModInitializer {
             lastSpikeTime = 0;
             lastPreviousSpikeTime = 0;
             receiveHistory = 0;
-            smoothMargin = INITIAL_MARGIN;
             packetRangeBuffer.clear();
             fastPacketRangeBuffer.clear();
         });
@@ -130,8 +126,7 @@ public class TickSyncMain implements ClientModInitializer {
         return client.level != null && client.player != null && !client.isPaused();
     }
     public boolean canSync() {
-        if (TickSyncConfig.INSTANCE.useAutoMargin) return serverTPS <= 20 && getCurrentFPS() > 40 && instantPacketRange < applyRatio(25);
-        else                   return serverTPS <= 20 && getCurrentFPS() > 40;
+        return serverTPS <= 20 && getCurrentFPS() > 40;
     }
     int getCurrentFPS() {
         return Minecraft.getInstance().getFps();
@@ -156,10 +151,6 @@ public class TickSyncMain implements ClientModInitializer {
             avgPacketDelay    = calculateMean(packetDelayBuffer);
             packetRange       = calculateRange(packetRangeBuffer, RANGE_BUFFER_SIZE);
             instantPacketRange = calculateRange(fastPacketRangeBuffer, FAST_RANGE_BUFFER_SIZE);
-
-            // 자동 마진은 올릴 때는 바로, 내릴 때는 천천히 따라감
-            final int target = Math.clamp(packetRange, afterLazyPacketCooldown > 0 ? 8 : 6, OUTLIER_LIMIT * 2);
-            smoothMargin = (target > smoothMargin) ? target : Mth.lerp(0.003f, smoothMargin, target);
 
             TickSyncHUDManager.INSTANCE.addToDebugHistogram(packetDelay);
             TickSyncHUDManager.INSTANCE.updateHUD(packetRange, avgPacketDelay, canSync());
@@ -237,7 +228,7 @@ public class TickSyncMain implements ClientModInitializer {
         }
         final long now = System.currentTimeMillis();
 
-        if (TickSyncConfig.INSTANCE.isTickSyncOn && isPlayingInGame() && canSync() && (now - lastSyncTime) > 1000) {
+        if (TickSyncConfig.INSTANCE.isTickSyncOn && isPlayingInGame() && canSync() && (now - lastSyncTime) >= Math.clamp(TickSyncConfig.INSTANCE.syncIntervalMs, 100, 1000)) {
             if (isWeirdSyncOccurred()) {
                 if (!isRareSpike()) fixWeirdSync();
             }
@@ -273,7 +264,7 @@ public class TickSyncMain implements ClientModInitializer {
         TickSyncHUDManager.INSTANCE.syncTextAlpha = 10;
     }
     int getPacketMargin() {
-        return TickSyncConfig.INSTANCE.useAutoMargin ? Math.round(smoothMargin) : 10;
+        return Math.clamp(TickSyncConfig.INSTANCE.marginMs, 1, 50);
     }
     boolean isTickSyncRequired() {
         return packetDelayBuffer.size() >= 5 && getThreshold() < avgPacketDelay;
@@ -289,32 +280,21 @@ public class TickSyncMain implements ClientModInitializer {
     }
     void matchTickSync() {
         lastSyncTime = System.currentTimeMillis();
-        int tickToPush = (getTickDuration() - avgPacketDelay) + getSyncTarget();
-
-        // '기본' 모드는 가속(pull) 없이 항상 늦추기만 해서 싱크를 맞춘다
-        if (TickSyncConfig.INSTANCE.useFastSync && tickToPush > getTickDuration() / 2)
-            tickToPush -= getTickDuration(); // pull tick
+        // 틱을 늦추기만 함 (앞당기지 않음 → 안티치트 Timer에 안전)
+        int tickToPush = Math.max(0, (getTickDuration() - avgPacketDelay) + getSyncTarget());
 
         shiftNextTickDuration(tickToPush);
         TickSyncHUDManager.INSTANCE.syncTextAlpha = 20;
     }
     int getSyncTarget() {
-        return quantizeToFrame(applyRatio(getPacketMargin() + getMatchSyncOffset()));
+        return quantizeToFrame(applyRatio(getPacketMargin()));
     }
     int quantizeToFrame(float margin) {
         if (margin < getFrameDuration()) return (int)getFrameDuration();
-        if (TickSyncConfig.INSTANCE.useAutoMargin) return (int)(Math.floor(margin / getFrameDuration()) * getFrameDuration());
-        else return (int)(Math.round(margin / getFrameDuration()) * getFrameDuration());
+        return (int)(Math.round(margin / getFrameDuration()) * getFrameDuration());
     }
     float getFrameDuration() { return 1000f / getCurrentFPS(); }
 
-    int getMatchSyncOffset() {
-        if (!TickSyncConfig.INSTANCE.useAutoMargin) return 0;
-
-        if (getCurrentFPS() > 240) return 0;
-        if (getCurrentFPS() > 120) return 1;
-        return 2;
-    }
     void shiftNextTickDuration(int term) {
         // 0/음수 나눗셈 방지: 다음 틱 길이(ms)에 최소값을 보장 (최대 200TPS)
         final int MIN_TICK_DURATION = 5;

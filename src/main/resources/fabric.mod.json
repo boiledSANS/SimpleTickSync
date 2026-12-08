@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 1,
-	"id": "ticksync-impl",
+	"id": "simpleticksync-impl",
 	"version": "${version}",
 	"name": "${name} (implementation)",
 	"description": "${description}",
@@ -31,7 +31,7 @@
 	"custom": {
 		"modmenu": {
 			"badges": ["library"],
-			"parent": "ticksync"
+			"parent": "simpleticksync"
 		}
 	}
 }

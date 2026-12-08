@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 1,
-	"id": "ticksync",
+	"id": "simpleticksync",
 	"version": "${version}",
 	"name": "${name}",
 	"description": "${description}",
@@ -18,9 +18,10 @@
 		${jars}
 	],
 	"depends": {
-		"ticksync-impl": "*"
+		"simpleticksync-impl": "*"
 	},
 	"breaks": {
+		"ticksync": "*",
 		"mcrider-sync": "*",
 		"mcrider_bug_fix": "*"
 	}

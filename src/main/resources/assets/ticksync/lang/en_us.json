@@ -1,21 +1,15 @@
 {
   "ticksync.setting.title": "Setting",
-  "ticksync.setting.menu_button": "TickSync Setting",
+  "ticksync.setting.menu_button": "Simple Tick Sync Settings",
   "ticksync.setting.ok": "OK",
-
   "ticksync.option.tick_sync.off": "TickSync: OFF",
   "ticksync.option.tick_sync.on": "TickSync: ON",
   "ticksync.tooltip.tick_sync": "Toggles all functions of TickSync.",
-
-  "ticksync.option.auto_margin.fixed": "Margin: Fixed(10ms)",
-  "ticksync.option.auto_margin.auto": "Margin: Auto(default)",
-  "ticksync.tooltip.auto_margin": "Select control method related with internet quality.",
-
-  "ticksync.option.sync_mode.default": "Sync: Safe",
-  "ticksync.option.sync_mode.fast": "Sync: Fast",
-  "ticksync.tooltip.sync_mode": "Fast can speed up ticks to catch up, default only slows ticks down.",
-
   "ticksync.option.debug_screen.off": "Debug: OFF",
   "ticksync.option.debug_screen.on": "Debug: ON",
-  "ticksync.tooltip.debug_screen": "Toggles debug screen at the corner."
+  "ticksync.tooltip.debug_screen": "Toggles debug screen at the corner.",
+  "ticksync.option.margin": "Margin: %sms",
+  "ticksync.tooltip.margin": "Time left between packet arrival and the next tick. Lower is faster, but too low can miss a packet and cost a full tick (50ms). Never goes below one frame.",
+  "ticksync.option.interval": "Update interval: %ss",
+  "ticksync.tooltip.interval": "Minimum time between sync corrections. Shorter follows changes faster but corrects more often."
 }

@@ -22,4 +22,4 @@ stonecutter {
 	}
 }
 
-rootProject.name = "TickSync"
+rootProject.name = "SimpleTickSync"

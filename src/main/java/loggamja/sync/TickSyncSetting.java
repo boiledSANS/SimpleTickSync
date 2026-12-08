@@ -8,7 +8,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.network.chat.Component;
+
+import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
+import java.util.function.IntSupplier;
 
 public class TickSyncSetting extends Screen {
     private final Screen parent;
@@ -52,12 +57,40 @@ public class TickSyncSetting extends Screen {
             this.addRenderableWidget(toggleButton);
         }
 
+        int y = startY + toggles.length * spacing;
+        addIntSlider(startX, y, buttonWidth, buttonHeight, 1, 50, 1,
+                () -> TickSyncConfig.INSTANCE.marginMs, v -> TickSyncConfig.INSTANCE.marginMs = v,
+                v -> Component.translatable("ticksync.option.margin", v), "ticksync.tooltip.margin");
+        addIntSlider(startX, y + spacing, buttonWidth, buttonHeight, 100, 1000, 100,
+                () -> TickSyncConfig.INSTANCE.syncIntervalMs, v -> TickSyncConfig.INSTANCE.syncIntervalMs = v,
+                v -> Component.translatable("ticksync.option.interval", String.format("%.1f", v / 1000.0)), "ticksync.tooltip.interval");
+
         this.addRenderableWidget(
                 Button.builder(Component.translatable("ticksync.setting.ok"), button -> this.onClose())
-                        .pos(startX, startY + toggles.length * spacing)
+                        .pos(startX, startY + (toggles.length + 2) * spacing)
                         .size(buttonWidth, buttonHeight)
                         .build()
         );
+    }
+
+    // min~max 정수 슬라이더 (step 단위로 끊김)
+    private void addIntSlider(int x, int y, int w, int h, int min, int max, int step,
+                              IntSupplier get, IntConsumer set, IntFunction<Component> label, String tooltipKey) {
+        AbstractSliderButton slider = new AbstractSliderButton(x, y, w, h, Component.empty(), (get.getAsInt() - min) / (double) (max - min)) {
+            { this.updateMessage(); }
+
+            @Override
+            protected void updateMessage() {
+                this.setMessage(label.apply(get.getAsInt()));
+            }
+
+            @Override
+            protected void applyValue() {
+                set.accept(min + (int) Math.round(this.value * (max - min) / step) * step);
+            }
+        };
+        slider.setTooltip(Tooltip.create(Component.translatable(tooltipKey)));
+        this.addRenderableWidget(slider);
     }
 
     // 1.21.5 이하는 super가 배경(블러)까지 그리므로 제목은 super 다음에 그려야 함

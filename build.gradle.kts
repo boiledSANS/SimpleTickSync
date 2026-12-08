@@ -6,7 +6,7 @@ plugins {
 }
 
 version = "${sc.properties.get("mod.version")}+mc${sc.current.version}"
-base.archivesName = "ticksync-impl"
+base.archivesName = "simpleticksync-impl"
 
 val javaRelease = if (sc.current.parsed >= "26.1") 25 else 21
 
